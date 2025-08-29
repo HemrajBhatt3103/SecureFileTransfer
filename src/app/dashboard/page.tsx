@@ -321,7 +321,7 @@ export default function DashboardPage() {
                 <span>Security</span>
               </CardTitle>
               <CardDescription>
-                All files are encrypted with AES-256
+                All files are encrypted with AES-256 or ChaCha20 or RSA before transfer.
               </CardDescription>
             </CardHeader>
           </Card>

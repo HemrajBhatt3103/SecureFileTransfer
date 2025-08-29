@@ -115,7 +115,7 @@ export default function Home() {
             variants={itemVariants}
             className="text-xl text-muted-foreground mb-8 max-w-3xl mx-auto"
           >
-            End-to-end encrypted file sharing with AES-256 protection. Your files remain confidential and secure throughout the transfer process.
+            End-to-end encrypted file sharing with AES-256, RSA, and ChaCha20 protection. Your files remain confidential and secure throughout the transfer process.
           </motion.p>
           <motion.div 
             variants={itemVariants}
@@ -149,7 +149,21 @@ export default function Home() {
                   <span>AES-256 Encryption</span>
                 </CardTitle>
                 <CardDescription>
-                  Military-grade encryption ensures your files remain confidential and secure
+                  Military-grade symmetric encryption, the industry standard for bulk data protection.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <Card className="hover:shadow-lg transition-all duration-300 hover:scale-105">
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <Key className="h-5 w-5 text-red-600" />
+                  <span>RSA Encryption</span>
+                </CardTitle>
+                <CardDescription>
+                  Asymmetric encryption ideal for secure key exchange and protecting small, sensitive data.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -160,10 +174,10 @@ export default function Home() {
               <CardHeader>
                 <CardTitle className="flex items-center space-x-2">
                   <Shield className="h-5 w-5 text-green-600" />
-                  <span>Integrity Verification</span>
+                  <span>ChaCha20 Encryption</span>
                 </CardTitle>
                 <CardDescription>
-                  SHA-256 hashing ensures file integrity and detects any tampering
+                  A modern and fast stream cipher that offers a secure alternative to AES.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -177,7 +191,7 @@ export default function Home() {
                   <span>Simple Authentication</span>
                 </CardTitle>
                 <CardDescription>
-                  Easy username/password login with unique User IDs for secure transfers
+                  Easy username/password login with unique User IDs for secure transfers.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -191,7 +205,7 @@ export default function Home() {
                   <span>Easy Upload</span>
                 </CardTitle>
                 <CardDescription>
-                  Simple drag-and-drop interface for quick file uploads
+                  Simple drag-and-drop interface for quick file uploads.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -201,25 +215,11 @@ export default function Home() {
             <Card className="hover:shadow-lg transition-all duration-300 hover:scale-105">
               <CardHeader>
                 <CardTitle className="flex items-center space-x-2">
-                  <Download className="h-5 w-5 text-red-600" />
+                  <Download className="h-5 w-5 text-indigo-600" />
                   <span>Secure Download</span>
                 </CardTitle>
                 <CardDescription>
-                  Files are decrypted locally on your device for maximum security
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </motion.div>
-
-          <motion.div variants={itemVariants}>
-            <Card className="hover:shadow-lg transition-all duration-300 hover:scale-105">
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Key className="h-5 w-5 text-indigo-600" />
-                  <span>Privacy First</span>
-                </CardTitle>
-                <CardDescription>
-                  No third-party services - complete control over your data
+                  Files are decrypted locally on your device for maximum security.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -235,12 +235,7 @@ export default function Home() {
         >
           <h3 className="text-2xl font-bold text-center mb-8">How It Works</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            {[
-              { icon: Users, title: '1. Sign Up', desc: 'Create an account with username and password' },
-              { icon: Upload, title: '2. Upload File', desc: 'Select a file and recipient\'s User ID' },
-              { icon: Lock, title: '3. Encryption', desc: 'File is encrypted with AES-256 automatically' },
-              { icon: Download, title: '4. Download', desc: 'Recipient logs in and decrypts the file' }
-            ].map((step, index) => (
+            {[ { icon: Users, title: '1. Sign Up', desc: 'Create an account with a username and password.' }, { icon: Upload, title: '2. Upload File', desc: 'Select a file and the recipient\'s User ID.' }, { icon: Lock, title: '3. Encryption', desc: 'Choose your preferred encryption method (AES, RSA, or ChaCha20).' }, { icon: Download, title: '4. Download', desc: 'The recipient logs in and securely decrypts the file.' } ].map((step, index) => (
               <motion.div 
                 key={index}
                 initial={{ y: 20, opacity: 0 }}
@@ -267,7 +262,7 @@ export default function Home() {
         >
           <h3 className="text-3xl font-bold mb-4">Ready to Secure Your Files?</h3>
           <p className="text-muted-foreground mb-8">
-            Join thousands of users who trust Secure Transfer for their confidential file sharing needs
+            Join thousands of users who trust Secure Transfer for their confidential file sharing needs.
           </p>
           <Link href="/register">
             <Button size="lg" className="text-lg px-8 py-3">
