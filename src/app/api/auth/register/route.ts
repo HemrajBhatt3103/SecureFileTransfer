@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { hashPassword, generateUserId } from '@/lib/auth';
+import { generateRSAKeyPair } from '@/lib/encryption';
 import { z } from 'zod';
 
 const registerSchema = z.object({
@@ -17,12 +18,8 @@ export async function POST(request: NextRequest) {
     const db = await getDb();
     const usersCollection = db.collection('users');
 
-    // Check if user already exists
     const existingUser = await usersCollection.findOne({
-      $or: [
-        { username },
-        { email }
-      ]
+      $or: [{ username }, { email }],
     });
 
     if (existingUser) {
@@ -32,16 +29,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hash password and generate user ID
     const passwordHash = await hashPassword(password);
     const userId = generateUserId();
+    const { publicKey, privateKey } = generateRSAKeyPair();
 
-    // Create user
     const result = await usersCollection.insertOne({
       username,
       email,
       passwordHash,
       userId,
+      publicKey,
+      privateKey, // In a real-world app, this should be encrypted before storing
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -55,7 +53,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       message: 'User created successfully',
       user: {
-        id: user._id.toString(), // Convert ObjectId to string
+        id: user._id.toString(),
         username: user.username,
         email: user.email,
         userId: user.userId,

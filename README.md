@@ -29,6 +29,9 @@ This scaffold provides a robust foundation built with:
 ### 🗄️ Database & Backend
 - **🗄️ MongoDB (Native Driver)** - NoSQL database with direct Node.js driver
 - **🔐 NextAuth.js** - Complete open-source authentication solution
+- **🔐 AES-256** - symmetric encryption, strong and widely used
+- **🔐 RSA** - asymmetric encryption, secure key exchange & small data encryption
+- **🔐 ChaCha20** - modern, fast, and highly secure stream cipher
 
 ### 🎨 Advanced UI Features
 - **📊 TanStack Table** - Headless UI for building tables and datagrids

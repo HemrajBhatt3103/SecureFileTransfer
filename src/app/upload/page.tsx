@@ -9,18 +9,21 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
   Upload, 
   FileText, 
   Shield, 
   ArrowLeft,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Key
 } from 'lucide-react';
 
 export default function UploadPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [recipientUserId, setRecipientUserId] = useState('');
+  const [algorithm, setAlgorithm] = useState('aes-256-cbc');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -47,8 +50,8 @@ export default function UploadPage() {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !recipientUserId.trim()) {
-      setMessage({ type: 'error', text: 'Please select a file and enter recipient User ID' });
+    if (!selectedFile || !recipientUserId.trim() || !algorithm) {
+      setMessage({ type: 'error', text: 'Please select a file, algorithm, and enter recipient User ID' });
       return;
     }
 
@@ -57,16 +60,11 @@ export default function UploadPage() {
     setMessage(null);
 
     try {
-      // Read file as ArrayBuffer
-      const arrayBuffer = await selectedFile.arrayBuffer();
-      const fileBuffer = Buffer.from(arrayBuffer);
-
-      // Create FormData and append file data
       const formData = new FormData();
       formData.append('file', selectedFile);
       formData.append('recipientUserId', recipientUserId.trim());
+      formData.append('algorithm', algorithm);
 
-      // Upload with progress tracking
       const xhr = new XMLHttpRequest();
       
       xhr.upload.onprogress = (event) => {
@@ -119,7 +117,6 @@ export default function UploadPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
-      {/* Header */}
       <header className="border-b bg-white/80 backdrop-blur-sm dark:bg-slate-900/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
@@ -145,32 +142,27 @@ export default function UploadPage() {
               <span>Upload Encrypted File</span>
             </CardTitle>
             <CardDescription>
-              Your file will be encrypted with AES-256 before transfer and can only be decrypted by the recipient
+              Your file will be encrypted before transfer and can only be decrypted by the recipient.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* File Selection */}
             <div className="space-y-2">
               <Label htmlFor="file">Select File</Label>
-              <div className="flex items-center space-x-4">
-                <Input
-                  ref={fileInputRef}
-                  id="file"
-                  type="file"
-                  onChange={handleFileSelect}
-                  className="flex-1"
-                  disabled={uploading}
-                />
-              </div>
+              <Input
+                ref={fileInputRef}
+                id="file"
+                type="file"
+                onChange={handleFileSelect}
+                disabled={uploading}
+              />
             </div>
 
-            {/* File Preview */}
             {preview && (
               <Card>
                 <CardContent className="pt-6">
                   <div className="flex items-center space-x-4">
                     <FileText className="h-8 w-8 text-blue-600" />
-                    <div className="flex-1">
+                    <div>
                       <p className="font-medium">{preview.name}</p>
                       <p className="text-sm text-muted-foreground">
                         {preview.size} • {preview.type}
@@ -181,7 +173,6 @@ export default function UploadPage() {
               </Card>
             )}
 
-            {/* Recipient User ID */}
             <div className="space-y-2">
               <Label htmlFor="recipientUserId">Recipient User ID</Label>
               <Input
@@ -192,32 +183,46 @@ export default function UploadPage() {
                 placeholder="Enter the recipient's User ID"
                 disabled={uploading}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="algorithm">Encryption Algorithm</Label>
+              <Select value={algorithm} onValueChange={setAlgorithm} disabled={uploading}>
+                <SelectTrigger id="algorithm">
+                  <SelectValue placeholder="Select an algorithm" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="aes-256-cbc">AES-256 (Symmetric, Recommended)</SelectItem>
+                  <SelectItem value="chacha20-poly1305">ChaCha20 (Symmetric, Fast)</SelectItem>
+                  <SelectItem value="rsa">RSA (Asymmetric, for key exchange)</SelectItem>
+                </SelectContent>
+              </Select>
               <p className="text-sm text-muted-foreground">
-                The recipient can find their User ID on their dashboard
+                Choose the encryption method. AES-256 is the default.
               </p>
             </div>
 
-            {/* Security Info */}
             <Card>
               <CardContent className="pt-6">
                 <div className="space-y-3">
                   <div className="flex items-center space-x-2">
-                    <Shield className="h-4 w-4 text-green-600" />
-                    <span className="text-sm font-medium">AES-256 Encryption</span>
+                    <Key className="h-4 w-4 text-green-600" />
+                    <span className="text-sm font-medium">
+                      Encryption: <span className="font-bold">{algorithm.toUpperCase()}</span>
+                    </span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <CheckCircle className="h-4 w-4 text-green-600" />
                     <span className="text-sm">SHA-256 Integrity Verification</span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <Shield className="h-4 w-4 text-green-600" />
                     <span className="text-sm">End-to-End Secure Transfer</span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Upload Progress */}
             {uploading && (
               <div className="space-y-2">
                 <Label>Upload Progress</Label>
@@ -228,7 +233,6 @@ export default function UploadPage() {
               </div>
             )}
 
-            {/* Message */}
             {message && (
               <Alert variant={message.type === 'error' ? 'destructive' : 'default'}>
                 {message.type === 'error' ? (
@@ -240,7 +244,6 @@ export default function UploadPage() {
               </Alert>
             )}
 
-            {/* Upload Button */}
             <Button 
               onClick={handleUpload} 
               disabled={!selectedFile || !recipientUserId.trim() || uploading}

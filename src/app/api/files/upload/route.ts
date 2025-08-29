@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { verifyJWT } from '@/lib/auth';
-import { encryptFile, calculateSHA256, generateEncryptionKey } from '@/lib/encryption';
-import { writeFile } from 'fs/promises';
-import path from 'path';
+import { encrypt, calculateSHA256, EncryptionAlgorithm, generateRSAKeyPair } from '@/lib/encryption';
 
 export async function POST(request: NextRequest) {
   try {
-    // Get token from cookie
     const token = request.cookies.get('auth-token')?.value;
-    
     if (!token) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
@@ -23,29 +19,21 @@ export async function POST(request: NextRequest) {
     const usersCollection = db.collection('users');
     const fileTransfersCollection = db.collection('fileTransfers');
 
-    // Get user from database
-    const sender = await usersCollection.findOne({
-      userId: payload.userId,
-    });
-
+    const sender = await usersCollection.findOne({ userId: payload.userId });
     if (!sender) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Parse form data
     const formData = await request.formData();
     const file = formData.get('file') as File;
     const recipientUserId = formData.get('recipientUserId') as string;
+    const algorithm = formData.get('algorithm') as EncryptionAlgorithm;
 
-    if (!file || !recipientUserId) {
-      return NextResponse.json({ error: 'File and recipient User ID are required' }, { status: 400 });
+    if (!file || !recipientUserId || !algorithm) {
+      return NextResponse.json({ error: 'File, recipient User ID, and algorithm are required' }, { status: 400 });
     }
 
-    // Find recipient
-    const recipient = await usersCollection.findOne({
-      userId: recipientUserId,
-    });
-
+    const recipient = await usersCollection.findOne({ userId: recipientUserId });
     if (!recipient) {
       return NextResponse.json({ error: 'Recipient not found' }, { status: 404 });
     }
@@ -54,18 +42,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Cannot send file to yourself' }, { status: 400 });
     }
 
-    // Read file buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const fileBuffer = Buffer.from(arrayBuffer);
-
-    // Calculate file hash for integrity verification
+    const fileBuffer = Buffer.from(await file.arrayBuffer());
     const fileHash = calculateSHA256(fileBuffer);
 
-    // Generate encryption key and encrypt file
-    const encryptionKey = generateEncryptionKey();
-    const { encryptedData, iv } = encryptFile(fileBuffer, encryptionKey);
+    let encryptionResult;
+    let recipientPublicKey = recipient.publicKey as string | undefined;
 
-    // Create file transfer record
+    if (algorithm === 'rsa') {
+      // In a real app, recipient would have a pre-generated public key.
+      // For demonstration, we generate it if it doesn't exist.
+      if (!recipientPublicKey) {
+        const { publicKey, privateKey } = generateRSAKeyPair();
+        recipientPublicKey = publicKey;
+        // Store keys for the recipient
+        await usersCollection.updateOne(
+          { _id: recipient._id },
+          { $set: { publicKey, privateKey } }
+        );
+      }
+      encryptionResult = encrypt(fileBuffer, algorithm, recipientPublicKey);
+    } else {
+      encryptionResult = encrypt(fileBuffer, algorithm);
+    }
+
+    const { encryptedData, key, iv, authTag } = encryptionResult;
+
     const result = await fileTransfersCollection.insertOne({
       fileName: file.name,
       originalName: file.name,
@@ -73,8 +74,10 @@ export async function POST(request: NextRequest) {
       fileType: file.type || 'unknown',
       fileHash,
       encryptedData,
-      encryptionKey, // In production, this should be encrypted with recipient's public key
+      encryptionKey: key,
       iv,
+      authTag,
+      algorithm,
       senderId: sender._id.toString(),
       recipientId: recipient._id.toString(),
       status: 'delivered',
@@ -89,7 +92,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      message: 'File uploaded and encrypted successfully',
+      message: `File uploaded and encrypted successfully with ${algorithm}`,
       fileTransfer: {
         id: fileTransfer._id.toString(),
         fileName: fileTransfer.fileName,

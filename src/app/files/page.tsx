@@ -250,9 +250,7 @@ export default function FilesPage() {
                                   (ID: {file.sender?.userId})
                                 </span>
                               </div>
-                              <div className="mt-2 text-xs text-muted-foreground font-mono">
-                                SHA-256: {file.fileHash.substring(0, 16)}...
-                              </div>
+                            
                             </div>
                             <div className="ml-4">
                               <Button
@@ -329,9 +327,6 @@ export default function FilesPage() {
                                 <span className="text-xs text-muted-foreground ml-2">
                                   (ID: {file.recipient?.userId})
                                 </span>
-                              </div>
-                              <div className="mt-2 text-xs text-muted-foreground font-mono">
-                                SHA-256: {file.fileHash.substring(0, 16)}...
                               </div>
                             </div>
                           </div>

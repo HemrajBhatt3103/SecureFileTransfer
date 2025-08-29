@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { verifyJWT } from '@/lib/auth';
-import { decryptFile } from '@/lib/encryption';
+import { decrypt, EncryptionAlgorithm } from '@/lib/encryption';
 import { createHash } from 'crypto';
 
 export async function GET(
@@ -10,9 +10,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    // Get token from cookie
     const token = request.cookies.get('auth-token')?.value;
-    
     if (!token) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
@@ -26,16 +24,11 @@ export async function GET(
     const usersCollection = db.collection('users');
     const fileTransfersCollection = db.collection('fileTransfers');
 
-    // Get user from database
-    const user = await usersCollection.findOne({
-      userId: payload.userId,
-    });
-
+    const user = await usersCollection.findOne({ userId: payload.userId });
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Get file transfer record
     const fileTransfer = await fileTransfersCollection.findOne({
       _id: new ObjectId(params.id),
     });
@@ -44,42 +37,37 @@ export async function GET(
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
     }
 
-    // Manually fetch sender and recipient details
-    const sender = await usersCollection.findOne({
-      _id: new ObjectId(fileTransfer.senderId),
-    }, {
-      projection: { username: 1, userId: 1 },
-    });
-    const recipient = await usersCollection.findOne({
-      _id: new ObjectId(fileTransfer.recipientId),
-    }, {
-      projection: { username: 1, userId: 1 },
-    });
-
-    if (!fileTransfer) {
-      return NextResponse.json({ error: 'File not found' }, { status: 404 });
-    }
-
-    // Check if user is authorized to download this file
-    if (fileTransfer.recipientId !== user._id.toString() && fileTransfer.senderId !== user._id.toString()) {
+    if (
+      fileTransfer.recipientId !== user._id.toString() &&
+      fileTransfer.senderId !== user._id.toString()
+    ) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
-    // Decrypt the file
-    const { decryptedData } = decryptFile(
-      fileTransfer.encryptedData,
-      fileTransfer.encryptionKey,
-      fileTransfer.iv
-    );
+    let decryptedData;
+    const { encryptedData, encryptionKey, algorithm, iv, authTag } = fileTransfer;
 
-    // Verify file integrity
+    if (algorithm === 'rsa') {
+      // For RSA, the user needs their private key to decrypt.
+      if (fileTransfer.recipientId !== user._id.toString()) {
+        return NextResponse.json({ error: 'Only the recipient can decrypt an RSA-encrypted file.' }, { status: 403 });
+      }
+      const recipientUser = await usersCollection.findOne({ _id: new ObjectId(fileTransfer.recipientId) });
+      if (!recipientUser?.privateKey) {
+        return NextResponse.json({ error: 'Recipient private key not found for RSA decryption.' }, { status: 500 });
+      }
+      const result = decrypt(encryptedData, encryptionKey, algorithm as EncryptionAlgorithm, iv, authTag, recipientUser.privateKey);
+      decryptedData = result.decryptedData;
+    } else {
+      const result = decrypt(encryptedData, encryptionKey, algorithm as EncryptionAlgorithm, iv, authTag);
+      decryptedData = result.decryptedData;
+    }
+
     const calculatedHash = createHash('sha256').update(decryptedData).digest('hex');
-    
     if (calculatedHash !== fileTransfer.fileHash) {
       return NextResponse.json({ error: 'File integrity check failed' }, { status: 400 });
     }
 
-    // Update file status if it's the recipient downloading
     if (fileTransfer.recipientId === user._id.toString() && fileTransfer.status !== 'downloaded') {
       await fileTransfersCollection.updateOne(
         { _id: new ObjectId(params.id) },
@@ -87,7 +75,6 @@ export async function GET(
       );
     }
 
-    // Return the decrypted file
     return new NextResponse(decryptedData, {
       headers: {
         'Content-Type': fileTransfer.fileType,
